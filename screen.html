@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新亚城能源危机 — 指挥中心</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+
+:root {
+  --bg:      #010810;
+  --panel:   #050e1c;
+  --border:  #0c2040;
+  --accent:  #00b4ff;
+  --accent2: #00ffa3;
+  --danger:  #ff3355;
+  --warn:    #ffaa00;
+  --purple:  #a855f7;
+  --text:    #b8d8f0;
+  --dim:     #1e3a5a;
+  --glow:    0 0 30px rgba(0,180,255,0.4);
+  --glow2:   0 0 30px rgba(0,255,163,0.4);
+  --glowr:   0 0 30px rgba(255,51,85,0.5);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+  width:100%; height:100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans SC', sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ── PARTICLE CANVAS ── */
+#canvas {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── GRID OVERLAY ── */
+.grid-overlay {
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,180,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,180,255,0.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events: none; z-index: 1;
+}
+
+/* ── SCANLINES ── */
+.scanlines {
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg,
+    transparent, transparent 3px,
+    rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 6px);
+  pointer-events: none; z-index: 2;
+}
+
+/* ── VIGNETTE ── */
+.vignette {
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center,
+    transparent 55%, rgba(0,4,12,0.7) 100%);
+  pointer-events: none; z-index: 3;
+}
+
+/* ── MAIN LAYOUT ── */
+.app {
+  position: relative; z-index: 10;
+  width: 100vw; height: 100vh;
+  display: grid;
+  grid-template-rows: 80px 1fr 120px;
+  grid-template-columns: 320px 1fr 320px;
+  gap: 0;
+  padding: 16px;
+  gap: 12px;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex; align-items: center;
+  background: rgba(5,14,28,0.8);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 28px;
+  backdrop-filter: blur(12px);
+  position: relative;
+  overflow: hidden;
+}
+
+.topbar::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+}
+
+.topbar-logo {
+  font-family: 'Orbitron', monospace;
+  font-size: 22px; font-weight: 900;
+  color: var(--accent);
+  letter-spacing: 5px;
+  text-shadow: var(--glow);
+  margin-right: auto;
+}
+
+.topbar-logo span { color: var(--accent2); }
+
+.topbar-center {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  text-align: center;
+}
+
+.topbar-task {
+  font-family: 'Orbitron', monospace;
+  font-size: 13px; font-weight: 700;
+  color: #fff; letter-spacing: 3px;
+}
+
+.topbar-task-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; color: var(--dim);
+  letter-spacing: 3px; margin-top: 2px;
+}
+
+.topbar-right {
+  display: flex; align-items: center; gap: 24px;
+}
+
+.stat-pill {
+  text-align: center;
+}
+
+.stat-pill .val {
+  font-family: 'Orbitron', monospace;
+  font-size: 20px; font-weight: 700;
+  display: block;
+}
+
+.stat-pill .lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--dim);
+  letter-spacing: 2px;
+}
+
+.online-val { color: var(--accent2); text-shadow: var(--glow2); }
+.room-val   { color: var(--accent);  text-shadow: var(--glow);  letter-spacing: 4px; }
+
+/* ── LEFT PANEL ── */
+.panel-left {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* ── CENTER ── */
+.panel-center {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* ── RIGHT PANEL ── */
+.panel-right {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* ── BOTTOM BAR ── */
+.bottombar {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 12px;
+}
+
+/* ── GENERIC PANEL ── */
+.card {
+  background: rgba(5,14,28,0.75);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  backdrop-filter: blur(8px);
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+}
+
+.card::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(0,180,255,0.03) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.card-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--dim);
+  letter-spacing: 4px; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.card-label::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
+
+/* ── ENERGY CORE ── */
+.energy-core {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 20px 16px;
+  flex: none;
+}
+
+.energy-ring-wrap {
+  position: relative; width: 180px; height: 180px; margin: 0 auto 16px;
+}
+
+.energy-ring-wrap svg { transform: rotate(-90deg); }
+
+.ring-bg   { fill: none; stroke: rgba(0,180,255,0.08); stroke-width: 10; }
+.ring-track { fill: none; stroke: rgba(0,180,255,0.05); stroke-width: 14; }
+.ring-glow {
+  fill: none;
+  stroke: var(--accent2);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 502.65;
+  stroke-dashoffset: 502.65;
+  transition: stroke-dashoffset 1.5s cubic-bezier(0.4,0,0.2,1);
+  filter: drop-shadow(0 0 8px var(--accent2));
+}
+
+.ring-danger { stroke: var(--danger); filter: drop-shadow(0 0 8px var(--danger)); }
+
+.energy-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+
+.energy-pct {
+  font-family: 'Orbitron', monospace;
+  font-size: 52px; font-weight: 900;
+  color: var(--accent2);
+  text-shadow: var(--glow2);
+  line-height: 1;
+}
+
+.energy-pct-sym {
+  font-size: 24px; color: rgba(0,255,163,0.6);
+}
+
+.energy-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; color: var(--dim);
+  letter-spacing: 4px; margin-top: 4px;
+}
+
+.energy-status {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px; font-weight: 700;
+  color: var(--accent2);
+  letter-spacing: 3px;
+  text-align: center;
+}
+
+/* Energy bars */
+.energy-segments {
+  display: flex; gap: 3px; margin-top: 12px; width: 100%;
+}
+
+.seg {
+  flex: 1; height: 6px; border-radius: 3px;
+  background: rgba(0,180,255,0.08);
+  border: 1px solid rgba(0,180,255,0.1);
+  transition: all 0.5s;
+}
+
+.seg.filled {
+  background: linear-gradient(90deg, var(--accent2), #00ffcc);
+  border-color: rgba(0,255,163,0.4);
+  box-shadow: 0 0 6px var(--accent2);
+}
+
+.seg.current { animation: segPulse 1s infinite; }
+
+@keyframes segPulse {
+  0%,100% { background: rgba(0,180,255,0.3); }
+  50%      { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+}
+
+/* ── TASK INFO ── */
+.task-display {
+  flex: 1;
+}
+
+.task-num {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; color: var(--dim);
+  letter-spacing: 4px; margin-bottom: 6px;
+}
+
+.task-name {
+  font-family: 'Orbitron', monospace;
+  font-size: 22px; font-weight: 900;
+  color: #fff; line-height: 1.2;
+  margin-bottom: 10px;
+  text-shadow: 0 0 20px rgba(0,180,255,0.3);
+}
+
+.task-type-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+.t-quiz      { background:rgba(0,180,255,0.1); border:1px solid rgba(0,180,255,0.3); color:var(--accent); }
+.t-physical  { background:rgba(0,255,163,0.1); border:1px solid rgba(0,255,163,0.3); color:var(--accent2); }
+.t-brainstorm{ background:rgba(255,170,0,0.1); border:1px solid rgba(255,170,0,0.3); color:var(--warn); }
+.t-vote      { background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3);color:var(--purple); }
+
+.task-desc {
+  font-size: 13px; color: var(--text);
+  line-height: 1.7; opacity: 0.8;
+}
+
+/* ── TIMER ── */
+.timer-block {
+  text-align: center; padding: 16px;
+  flex: none;
+}
+
+.timer-digits {
+  font-family: 'Orbitron', monospace;
+  font-size: 64px; font-weight: 900;
+  color: var(--accent);
+  text-shadow: var(--glow);
+  letter-spacing: 4px;
+  line-height: 1;
+  transition: color 0.3s, text-shadow 0.3s;
+}
+
+.timer-digits.urgent {
+  color: var(--danger);
+  text-shadow: var(--glowr);
+  animation: timerPulse 0.5s infinite;
+}
+
+@keyframes timerPulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.6; }
+}
+
+.timer-track-wrap {
+  margin-top: 12px;
+  height: 4px; background: rgba(0,180,255,0.06);
+  border: 1px solid rgba(0,180,255,0.1);
+  border-radius: 2px; overflow: hidden;
+}
+
+.timer-track-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transition: width 1s linear;
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.timer-track-fill.urgent {
+  background: linear-gradient(90deg, var(--danger), #ff8800);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+/* ── LEADERBOARD ── */
+.leaderboard { overflow: hidden; }
+
+.rank-list { display: flex; flex-direction: column; gap: 6px; }
+
+.rank-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  background: rgba(0,180,255,0.03);
+  border: 1px solid rgba(12,32,64,0.8);
+  border-radius: 6px;
+  transition: all 0.4s;
+  position: relative;
+  overflow: hidden;
+}
+
+.rank-item.rank-1 {
+  background: rgba(255,170,0,0.06);
+  border-color: rgba(255,170,0,0.25);
+}
+
+.rank-item.rank-2 {
+  background: rgba(0,180,255,0.06);
+  border-color: rgba(0,180,255,0.2);
+}
+
+.rank-item.rank-3 {
+  background: rgba(0,255,163,0.04);
+  border-color: rgba(0,255,163,0.15);
+}
+
+/* Score bar fill */
+.rank-item-fill {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(0,180,255,0.04), transparent);
+  transition: width 1s ease;
+}
+
+.rank-num {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px; font-weight: 700;
+  width: 20px; text-align: center;
+  flex-shrink: 0;
+  color: var(--dim);
+  position: relative; z-index: 1;
+}
+
+.rank-1 .rank-num { color: var(--warn); }
+.rank-2 .rank-num { color: var(--accent); }
+.rank-3 .rank-num { color: var(--accent2); }
+
+.rank-name {
+  flex: 1;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 12px; color: var(--text);
+  position: relative; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.rank-score {
+  font-family: 'Orbitron', monospace;
+  font-size: 13px; font-weight: 700;
+  color: var(--accent);
+  position: relative; z-index: 1;
+  flex-shrink: 0;
+}
+
+.rank-1 .rank-score { color: var(--warn); }
+
+.rank-submitted {
+  width: 16px; height: 16px; border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px;
+  flex-shrink: 0;
+  position: relative; z-index: 1;
+}
+
+.submitted-yes { background: rgba(0,255,163,0.15); color: var(--accent2); }
+.submitted-no  { background: rgba(12,32,64,0.8);   color: var(--dim); }
+
+/* ── SUBMISSION WAVE ── */
+.submission-overview {
+  flex: none;
+}
+
+.sub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 4px;
+}
+
+.sub-dot {
+  width: 100%; aspect-ratio: 1;
+  border-radius: 4px;
+  background: rgba(12,32,64,0.8);
+  border: 1px solid rgba(12,32,64,0.6);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 7px; color: var(--dim);
+  transition: all 0.4s;
+}
+
+.sub-dot.done {
+  background: rgba(0,255,163,0.15);
+  border-color: rgba(0,255,163,0.4);
+  color: var(--accent2);
+  box-shadow: 0 0 8px rgba(0,255,163,0.3);
+}
+
+.sub-dot.partial {
+  background: rgba(0,180,255,0.1);
+  border-color: rgba(0,180,255,0.3);
+  color: var(--accent);
+  animation: subPulse 1.5s infinite;
+}
+
+@keyframes subPulse {
+  0%,100% { box-shadow: none; }
+  50%      { box-shadow: 0 0 8px rgba(0,180,255,0.4); }
+}
+
+/* ── BOTTOM TICKER ── */
+.ticker-wrap {
+  flex: 1;
+  background: rgba(5,14,28,0.75);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 20px;
+  display: flex; align-items: center; gap: 16px;
+  overflow: hidden;
+}
+
+.ticker-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--accent);
+  letter-spacing: 3px; white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ticker-content {
+  flex: 1; overflow: hidden; height: 100%;
+  display: flex; align-items: center;
+  position: relative;
+}
+
+.ticker-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px; color: var(--dim);
+  white-space: nowrap;
+  animation: ticker 30s linear infinite;
+}
+
+@keyframes ticker {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(-100%); }
+}
+
+/* Stats strip in bottom */
+.stats-strip {
+  display: flex; align-items: center; gap: 24px;
+  background: rgba(5,14,28,0.75);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 24px;
+  flex-shrink: 0;
+}
+
+.strip-stat { text-align: center; }
+
+.strip-stat .val {
+  font-family: 'Orbitron', monospace;
+  font-size: 22px; font-weight: 700;
+  display: block; line-height: 1;
+}
+
+.strip-stat .lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px; color: var(--dim);
+  letter-spacing: 2px;
+}
+
+.strip-divider {
+  width: 1px; height: 40px;
+  background: var(--border);
+}
+
+/* ── CRISIS OVERLAY ── */
+.crisis-overlay {
+  position: fixed; inset: 0;
+  z-index: 100; pointer-events: none;
+  display: none;
+}
+
+.crisis-overlay.show { display: block; }
+
+.crisis-flash {
+  position: absolute; inset: 0;
+  background: rgba(255,51,85,0.15);
+  animation: crisisFlash 0.4s ease infinite;
+}
+
+@keyframes crisisFlash { 0%,100%{opacity:0} 50%{opacity:1} }
+
+.crisis-border {
+  position: absolute; inset: 0;
+  border: 4px solid var(--danger);
+  border-radius: 4px;
+  animation: borderPulse 0.4s ease infinite;
+  box-shadow: inset 0 0 60px rgba(255,51,85,0.2);
+}
+
+@keyframes borderPulse { 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+.crisis-banner {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: rgba(1,8,16,0.92);
+  border: 2px solid var(--danger);
+  border-radius: 16px;
+  padding: 32px 64px;
+  box-shadow: 0 0 80px rgba(255,51,85,0.5);
+}
+
+.crisis-icon { font-size: 64px; margin-bottom: 12px; animation: bounce 0.5s infinite alternate; }
+@keyframes bounce { from{transform:scale(1)} to{transform:scale(1.1)} }
+
+.crisis-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 32px; font-weight: 900;
+  color: var(--danger);
+  text-shadow: 0 0 30px rgba(255,51,85,0.8);
+  letter-spacing: 4px;
+  margin-bottom: 8px;
+}
+
+.crisis-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 14px; color: rgba(255,51,85,0.7);
+  letter-spacing: 3px;
+}
+
+/* ── FINALE OVERLAY ── */
+.finale-overlay {
+  position: fixed; inset: 0;
+  z-index: 90;
+  background: rgba(1,8,16,0.96);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.finale-overlay.show { display: flex; }
+
+.finale-energy-ring {
+  position: relative; width: 300px; height: 300px;
+}
+
+.finale-energy-ring svg { transform: rotate(-90deg); }
+
+.finale-ring-bg  { fill:none; stroke:rgba(0,255,163,0.08); stroke-width:14; }
+.finale-ring-fill {
+  fill: none; stroke: var(--accent2); stroke-width: 14;
+  stroke-linecap: round;
+  stroke-dasharray: 879.6;
+  stroke-dashoffset: 879.6;
+  transition: stroke-dashoffset 3s cubic-bezier(0.4,0,0.2,1);
+  filter: drop-shadow(0 0 20px var(--accent2));
+}
+
+.finale-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+
+.finale-pct {
+  font-family: 'Orbitron', monospace;
+  font-size: 80px; font-weight: 900;
+  color: var(--accent2);
+  text-shadow: 0 0 40px rgba(0,255,163,0.8);
+  line-height: 1;
+}
+
+.finale-pct-sym { font-size: 36px; }
+
+.finale-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 32px; font-weight: 900;
+  color: #fff; letter-spacing: 6px;
+  text-shadow: 0 0 30px rgba(0,180,255,0.5);
+  text-align: center;
+}
+
+.finale-sub {
+  font-size: 16px; color: var(--text);
+  line-height: 1.8; text-align: center;
+  max-width: 600px;
+}
+
+.finale-shout-count {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 18px; color: var(--accent2);
+  letter-spacing: 3px;
+}
+
+.finale-particles {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: -1;
+}
+
+/* ── SUCCESS FLASH ── */
+.success-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  display: none;
+  align-items: center; justify-content: center;
+  background: rgba(0,255,163,0.05);
+}
+
+.success-overlay.show { display: flex; animation: successFade 3s ease forwards; }
+@keyframes successFade { 0%{opacity:1} 70%{opacity:1} 100%{opacity:0} }
+
+.success-banner {
+  text-align: center;
+  font-family: 'Orbitron', monospace;
+  font-size: 48px; font-weight: 900;
+  color: var(--accent2);
+  text-shadow: 0 0 60px rgba(0,255,163,0.8);
+  letter-spacing: 8px;
+  animation: successScale 0.5s cubic-bezier(0.68,-0.55,0.265,1.55);
+}
+
+@keyframes successScale { from{transform:scale(0)} to{transform:scale(1)} }
+
+/* ── ANNOUNCEMENT TOAST ── */
+.announce-toast {
+  position: fixed; bottom: 140px; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  opacity: 0;
+  background: rgba(255,170,0,0.12);
+  border: 1px solid rgba(255,170,0,0.5);
+  border-radius: 12px;
+  padding: 16px 32px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 16px; color: var(--warn);
+  letter-spacing: 2px;
+  text-align: center;
+  max-width: 700px;
+  z-index: 70;
+  transition: all 0.4s;
+  box-shadow: 0 0 30px rgba(255,170,0,0.2);
+}
+
+.announce-toast.show {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+
+/* ── DEMO BAR ── */
+.demo-bar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(5,14,28,0.95);
+  border-top: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex; align-items: center; gap: 12px;
+  z-index: 200;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+}
+
+.demo-bar span { color: var(--dim); letter-spacing: 2px; }
+
+.demo-btn {
+  padding: 6px 14px; border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(0,180,255,0.06);
+  color: var(--accent);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; letter-spacing: 1px;
+  cursor: pointer; transition: all 0.15s;
+}
+
+.demo-btn:hover { background: rgba(0,180,255,0.15); border-color: var(--accent); }
+.demo-btn.danger { color: var(--danger); border-color: rgba(255,51,85,0.3); }
+.demo-btn.danger:hover { background: rgba(255,51,85,0.1); border-color: var(--danger); }
+.demo-btn.success { color: var(--accent2); border-color: rgba(0,255,163,0.3); }
+.demo-btn.success:hover { background: rgba(0,255,163,0.1); border-color: var(--accent2); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<canvas id="canvas"></canvas>
+<div class="grid-overlay"></div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<!-- Crisis overlay -->
+<div class="crisis-overlay" id="crisisOverlay">
+  <div class="crisis-flash"></div>
+  <div class="crisis-border"></div>
+  <div class="crisis-banner">
+    <div class="crisis-icon">⚠️</div>
+    <div class="crisis-title">能源危机警报</div>
+    <div class="crisis-sub">任务失败 — 城市能源流失中 — 各队加速</div>
+  </div>
+</div>
+
+<!-- Success flash -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-banner">任务成功 ✓</div>
+</div>
+
+<!-- Finale overlay -->
+<div class="finale-overlay" id="finaleOverlay">
+  <div class="finale-energy-ring">
+    <svg width="300" height="300" viewBox="0 0 300 300">
+      <circle class="finale-ring-bg" cx="150" cy="150" r="140"/>
+      <circle class="finale-ring-fill" id="finaleRing" cx="150" cy="150" r="140"/>
+    </svg>
+    <div class="finale-center">
+      <div class="finale-pct" id="finalePct">90<span class="finale-pct-sym">%</span></div>
+    </div>
+  </div>
+  <div class="finale-title">⚡ 最终能量冲刺</div>
+  <div class="finale-sub">
+    全体探险家正在传输最后能量<br>
+    新亚城的命运，取决于这一刻
+  </div>
+  <div class="finale-shout-count" id="finaleShoutCount">0 / 200 探险家准备就绪</div>
+</div>
+
+<!-- Announcement toast -->
+<div class="announce-toast" id="announceTost"></div>
+
+<!-- ── MAIN APP ── -->
+<div class="app" id="mainApp">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">新亚城 <span>//</span> 能源危机</div>
+
+    <div class="topbar-center">
+      <div class="topbar-task" id="tbTaskName">等待游戏开始</div>
+      <div class="topbar-task-sub" id="tbTaskSub">NOVA CITY ENERGY CRISIS COMMAND CENTER</div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="stat-pill">
+        <span class="val online-val" id="tbOnline">0</span>
+        <span class="lbl">在线探险家</span>
+      </div>
+      <div class="stat-pill">
+        <span class="val room-val" id="tbRoom">——</span>
+        <span class="lbl">房间代号</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEFT: Energy + Task info -->
+  <div class="panel-left">
+    <!-- Energy core -->
+    <div class="card energy-core">
+      <div class="card-label">城市能源核心</div>
+      <div class="energy-ring-wrap">
+        <svg width="180" height="180" viewBox="0 0 180 180">
+          <circle class="ring-track" cx="90" cy="90" r="80"/>
+          <circle class="ring-glow" id="energyRing" cx="90" cy="90" r="80"/>
+        </svg>
+        <div class="energy-center">
+          <div class="energy-pct" id="energyPct">0<span class="energy-pct-sym">%</span></div>
+          <div class="energy-label">ENERGY LEVEL</div>
+        </div>
+      </div>
+      <div class="energy-status" id="energyStatus">系统待机中…</div>
+      <div class="energy-segments" id="energySegs"></div>
+    </div>
+
+    <!-- Task info -->
+    <div class="card task-display" style="flex:1">
+      <div class="card-label">当前任务</div>
+      <div class="task-num" id="taskNum">—— / ——</div>
+      <div class="task-name" id="taskName">等待指令</div>
+      <span class="task-type-badge t-quiz" id="taskTypeBadge">——</span>
+      <div class="task-desc" id="taskDesc">游戏尚未开始。管理员启动游戏后，任务将显示在此处。</div>
+    </div>
+  </div>
+
+  <!-- CENTER: Timer + Submissions -->
+  <div class="panel-center">
+    <!-- Timer -->
+    <div class="card timer-block" style="flex:none">
+      <div class="card-label">任务倒计时</div>
+      <div class="timer-digits" id="timerDigits">——:——</div>
+      <div class="timer-track-wrap">
+        <div class="timer-track-fill" id="timerTrack" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Submission overview -->
+    <div class="card submission-overview" style="flex:none">
+      <div class="card-label" style="margin-bottom:8px">
+        各队提交状态
+        <span style="color:var(--accent);font-size:11px;letter-spacing:0;margin-left:8px" id="subSummary">0 / 0 已提交</span>
+      </div>
+      <div class="sub-grid" id="subGrid"></div>
+    </div>
+
+    <!-- Leaderboard -->
+    <div class="card leaderboard" style="flex:1;overflow-y:auto">
+      <div class="card-label">实时排行榜</div>
+      <div class="rank-list" id="rankList">
+        <div style="color:var(--dim);font-size:12px;text-align:center;padding:20px">
+          等待游戏开始…
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Task history + QR -->
+  <div class="panel-right">
+    <!-- Task history dots -->
+    <div class="card" style="flex:none">
+      <div class="card-label">任务进度</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px" id="taskDotWrap"></div>
+    </div>
+
+    <!-- Top 3 podium -->
+    <div class="card" style="flex:none">
+      <div class="card-label">领先队伍</div>
+      <div id="podium" style="display:flex;flex-direction:column;gap:8px">
+        <div style="color:var(--dim);font-size:11px;text-align:center;padding:10px">
+          等待数据…
+        </div>
+      </div>
+    </div>
+
+    <!-- QR / Join info -->
+    <div class="card" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+      <div class="card-label" style="width:100%">加入游戏</div>
+      <div id="qrBox" style="margin-bottom:12px">
+        <!-- QR placeholder -->
+        <div style="width:120px;height:120px;background:rgba(0,180,255,0.05);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--dim);font-size:10px;font-family:'Share Tech Mono',monospace;letter-spacing:2px">
+          <span style="font-size:32px">📱</span>
+          扫码加入
+        </div>
+      </div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;margin-bottom:6px">玩家地址</div>
+      <div style="font-family:'Orbitron',monospace;font-size:13px;color:var(--accent);letter-spacing:2px" id="playerUrl">play.energycrisis.com</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;margin-top:10px;margin-bottom:4px">房间代号</div>
+      <div style="font-family:'Orbitron',monospace;font-size:28px;font-weight:900;color:#fff;letter-spacing:8px;text-shadow:var(--glow)" id="joinRoomCode">——</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="bottombar">
+    <div class="ticker-wrap" style="flex:1">
+      <span class="ticker-label">⚡ 新亚城广播</span>
+      <div class="ticker-content">
+        <div class="ticker-text" id="tickerText">
+          新亚城能源危机指挥中心已启动 — 各探险队请做好准备 — 城市能源即将耗尽 — 你们是最后的希望 — 团结协作，拯救城市 — 
+        </div>
+      </div>
+    </div>
+    <div class="stats-strip">
+      <div class="strip-stat">
+        <span class="val" style="color:var(--accent2)" id="stripEnergy">0%</span>
+        <span class="lbl">能源值</span>
+      </div>
+      <div class="strip-divider"></div>
+      <div class="strip-stat">
+        <span class="val" style="color:var(--accent)" id="stripTask">0/0</span>
+        <span class="lbl">任务进度</span>
+      </div>
+      <div class="strip-divider"></div>
+      <div class="strip-stat">
+        <span class="val" style="color:var(--warn)" id="stripTeams">0</span>
+        <span class="lbl">参赛队数</span>
+      </div>
+      <div class="strip-divider"></div>
+      <div class="strip-stat">
+        <span class="val" style="color:var(--purple)" id="stripTime">——:——</span>
+        <span class="lbl">任务时间</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- DEMO CONTROLS (bottom bar for testing) -->
+<div class="demo-bar" id="demoBar">
+  <span>DEMO 控制台</span>
+  <button class="demo-btn" onclick="demoSetRoom()">🔑 输入房间码</button>
+  <button class="demo-btn success" onclick="demoNextTask()">⏭ 下一关</button>
+  <button class="demo-btn success" onclick="demoSuccess()">✅ 任务成功</button>
+  <button class="demo-btn danger"  onclick="demoFail()">💥 任务失败</button>
+  <button class="demo-btn danger"  onclick="demoCrisis()">⚠️ 危机警报</button>
+  <button class="demo-btn"         onclick="demoFinale()">🏆 大结局</button>
+  <button class="demo-btn"         onclick="toggleDemoBar()">✕ 隐藏</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// FIREBASE CONFIG
+// ═══════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyD1Zlx6n_U4YBQ-ARwS5iCyEA_WE9YEw88",
+  authDomain: "energy-crisis-533db.firebaseapp.com",
+  databaseURL: "https://energy-crisis-533db-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "energy-crisis-533db",
+  storageBucket: "energy-crisis-533db.firebasestorage.app",
+  messagingSenderId: "305687008311",
+  appId: "1:305687008311:web:5602a73e510410e6f5dbb2",
+  measurementId: "G-C1GJP3E0Y3"
+};
+
+const DEMO_MODE = false; // Set false for real Firebase
+
+// ── Firebase ──
+let db = null;
+if (!DEMO_MODE) {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+}
+
+// ── State ──
+let state = {
+  roomCode: 'DEMO01',
+  energyLevel: 0,
+  currentTask: -1,
+  totalTasks: 5,
+  timerSeconds: 0,
+  timerTotal: 300,
+  timerInterval: null,
+  teams: {},
+  taskHistory: [],
+  status: 'waiting',
+};
+
+const ALL_TASKS = [
+  { id:1, type:'physical',   title:'队伍校准',       desc:'全组不说话，按生日月份排成一列。完成后大声报数验证。', duration:420 },
+  { id:2, type:'quiz',       title:'能源频率解码',   desc:'每位队员持有密码的一段，口头分享后拼出完整频率码。',   duration:300 },
+  { id:3, type:'brainstorm', title:'能源头脑风暴',   desc:'限时30秒，每人提交一个未来能源提案。',                duration:180 },
+  { id:4, type:'vote',       title:'启动方案投票',   desc:'三个方案选一个，多数决定，选错会消耗额外能源。',       duration:300 },
+  { id:5, type:'physical',   title:'人体能源矩阵',   desc:'全员手拉手，10秒内传递握手信号，全程不能断开！',       duration:300 },
+  { id:6, type:'quiz',       title:'跨队线索交换',   desc:'各队持有不同线索，通过情报交易所交换，集齐后推理答案。', duration:600 },
+  { id:7, type:'physical',   title:'沉默传输',       desc:'通讯中断！只能用动作传递指令，不能说话。',             duration:480 },
+  { id:8, type:'quiz',       title:'能源公式拼图',   desc:'公式碎片散落各队员，口头分享后拼出完整能源公式。',     duration:300 },
+  { id:9, type:'brainstorm', title:'30秒创新冲刺',   desc:'用30秒最有创意的方式介绍你的团队，全场投票最佳创意组。', duration:300 },
+  { id:10,type:'physical',   title:'背靠背站起来',   desc:'两人背靠背坐地，不用手，合力站起来。全组每对都成功才算过关。', duration:300 },
+];
+
+// ── INIT ──
+window.onload = () => {
+  document.getElementById('tbRoom').textContent = state.roomCode;
+  document.getElementById('joinRoomCode').textContent = state.roomCode;
+  initParticles();
+  initTeamsDemo();
+  renderTaskDots();
+
+  if (!DEMO_MODE && db) {
+    const roomCode = new URLSearchParams(window.location.search).get('room') || '';
+    if (roomCode) connectFirebase(roomCode);
+  }
+};
+
+// ── FIREBASE ──
+function connectFirebase(roomCode) {
+  state.roomCode = roomCode;
+  document.getElementById('tbRoom').textContent = roomCode;
+  document.getElementById('joinRoomCode').textContent = roomCode;
+
+  db.ref(`games/${roomCode}`).on('value', snap => {
+    if (!snap.exists()) return;
+    const g = snap.val();
+
+    state.status      = g.status;
+    state.energyLevel = g.energyLevel || 0;
+    state.totalTasks  = g.totalTasks  || 5;
+    state.teams       = g.teams || {};
+
+    updateEnergy(state.energyLevel);
+    updateTeams();
+
+    // Online count
+    let online = 0;
+    Object.values(state.teams).forEach(t => {
+      online += Object.values(t.members || {}).filter(m => m.online !== false).length;
+    });
+    document.getElementById('tbOnline').textContent = online;
+
+    // Task change
+    if (g.currentTask !== undefined && g.currentTask !== state.currentTask && g.status === 'playing') {
+      state.currentTask = g.currentTask;
+      const task = g.tasks ? g.tasks[g.currentTask] : ALL_TASKS[g.currentTask];
+      if (task) showTask(task, g.currentTask);
+    }
+
+    // Crisis
+    if (g.crisisAlert && g.crisisAlert !== state.lastCrisis) {
+      state.lastCrisis = g.crisisAlert;
+      triggerCrisis();
+    }
+
+    // Announcement
+    if (g.announcement && g.announcement.text !== state.lastAnnouncement) {
+      state.lastAnnouncement = g.announcement.text;
+      showAnnouncement(g.announcement.text);
+    }
+
+    // Task result
+    if (g.lastResult && g.status === 'task_result') {
+      if (g.lastResult.success) showSuccess();
+    }
+
+    // Finale
+    if (g.status === 'finale') showFinale(state.energyLevel);
+
+    // Shouts
+    if (g.shouts) {
+      const count = Object.keys(g.shouts).length;
+      document.getElementById('finaleShoutCount').textContent =
+        `${count} / ${g.totalPlayers || 200} 探险家准备就绪`;
+      if (count >= (g.totalPlayers || 200)) finaleComplete();
+    }
+  });
+}
+
+// ── SHOW TASK ──
+function showTask(task, index) {
+  state.currentTask = index;
+
+  document.getElementById('tbTaskName').textContent = task.title;
+  document.getElementById('tbTaskSub').textContent = `任务 ${index + 1} / ${state.totalTasks}`;
+  document.getElementById('taskNum').textContent = `任务 ${String(index+1).padStart(2,'0')} / ${state.totalTasks}`;
+  document.getElementById('taskName').textContent = task.title;
+  document.getElementById('taskDesc').textContent = task.desc;
+
+  document.getElementById('stripTask').textContent = `${index+1}/${state.totalTasks}`;
+
+  const typeMap = {
+    quiz:       ['解谜任务',   't-quiz'],
+    physical:   ['体力任务',   't-physical'],
+    brainstorm: ['头脑风暴',   't-brainstorm'],
+    vote:       ['投票决策',   't-vote'],
+  };
+  const [lbl, cls] = typeMap[task.type] || ['任务','t-quiz'];
+  const badge = document.getElementById('taskTypeBadge');
+  badge.textContent = lbl;
+  badge.className = 'task-type-badge ' + cls;
+
+  updateTaskDot(index, 'current');
+  startTimer(task.duration || 300);
+
+  // Update energy status
+  document.getElementById('energyStatus').textContent = `任务 ${index+1} 进行中`;
+}
+
+// ── TIMER ──
+function startTimer(seconds) {
+  clearInterval(state.timerInterval);
+  state.timerSeconds = seconds;
+  state.timerTotal   = seconds;
+  updateTimerUI();
+
+  state.timerInterval = setInterval(() => {
+    state.timerSeconds--;
+    updateTimerUI();
+    if (state.timerSeconds <= 0) clearInterval(state.timerInterval);
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const s = state.timerSeconds;
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  const txt = `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  const urgent = s <= 30 && s > 0;
+
+  const el = document.getElementById('timerDigits');
+  el.textContent = txt;
+  el.className = 'timer-digits' + (urgent ? ' urgent' : '');
+
+  const pct = state.timerTotal > 0 ? (s / state.timerTotal * 100) : 0;
+  const track = document.getElementById('timerTrack');
+  track.style.width = pct + '%';
+  track.className = 'timer-track-fill' + (urgent ? ' urgent' : '');
+
+  document.getElementById('stripTime').textContent = txt;
+}
+
+// ── ENERGY ──
+function updateEnergy(level) {
+  state.energyLevel = level;
+  const circ = 502.65;
+  const offset = circ * (1 - level / 100);
+  const ring = document.getElementById('energyRing');
+  ring.style.strokeDashoffset = offset;
+  ring.className = 'ring-glow' + (level < 20 ? ' ring-danger' : '');
+
+  document.getElementById('energyPct').innerHTML =
+    `${level}<span class="energy-pct-sym">%</span>`;
+  document.getElementById('stripEnergy').textContent = level + '%';
+
+  // Segments (10 segs)
+  const segs = document.getElementById('energySegs');
+  segs.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const d = document.createElement('div');
+    const threshold = (i + 1) * 10;
+    d.className = 'seg' + (level >= threshold ? ' filled' : (level >= threshold - 10 && level < threshold ? ' current' : ''));
+    segs.appendChild(d);
+  }
+}
+
+// ── TEAMS ──
+function initTeamsDemo() {
+  const teamIds = 'ABCDEFGHIJKLMNOPQRST'.split('');
+  state.teams = {};
+  teamIds.forEach((id, i) => {
+    state.teams[id] = {
+      name: `探险队 ${id}`,
+      score: Math.floor(Math.random() * 800 + 100),
+      memberCount: Math.floor(Math.random() * 4) + 5,
+      submitted: false,
+    };
+  });
+  updateTeams();
+  document.getElementById('tbOnline').textContent =
+    Object.values(state.teams).reduce((s, t) => s + (t.memberCount || 0), 0);
+  document.getElementById('stripTeams').textContent = Object.keys(state.teams).length;
+}
+
+function updateTeams() {
+  const entries = Object.entries(state.teams)
+    .sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+
+  document.getElementById('stripTeams').textContent = entries.length;
+
+  // Submission grid
+  const grid = document.getElementById('subGrid');
+  const done  = entries.filter(([,t]) => t.submitted).length;
+  document.getElementById('subSummary').textContent = `${done} / ${entries.length} 已提交`;
+
+  grid.innerHTML = entries.map(([id, t]) => {
+    const cls = t.submitted ? 'done' : (t.partialSubmit ? 'partial' : '');
+    return `<div class="sub-dot ${cls}" title="${t.name}">${id}</div>`;
+  }).join('');
+
+  // Leaderboard
+  const list = document.getElementById('rankList');
+  const maxScore = Math.max(...entries.map(([,t]) => t.score || 0), 1);
+
+  list.innerHTML = entries.slice(0, 15).map(([id, t], rank) => {
+    const pct = ((t.score || 0) / maxScore * 100).toFixed(0);
+    const medals = ['🥇','🥈','🥉'];
+    return `
+      <div class="rank-item rank-${rank+1}">
+        <div class="rank-item-fill" style="width:${pct}%"></div>
+        <div class="rank-num">${rank < 3 ? medals[rank] : rank+1}</div>
+        <div class="rank-name">${t.name}</div>
+        <div class="rank-score">${(t.score || 0).toLocaleString()}</div>
+        <div class="rank-submitted ${t.submitted ? 'submitted-yes' : 'submitted-no'}">
+          ${t.submitted ? '✓' : '·'}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Podium top 3
+  const podium = document.getElementById('podium');
+  podium.innerHTML = entries.slice(0, 3).map(([id, t], i) => {
+    const colors = [var_accent_warn, '#aaa', '#cd7f32'];
+    const labels = ['冠军','亚军','季军'];
+    const golds  = ['rgba(255,170,0,0.15)','rgba(0,180,255,0.08)','rgba(0,255,163,0.06)'];
+    const borders= ['rgba(255,170,0,0.4)','rgba(0,180,255,0.3)','rgba(0,255,163,0.2)'];
+    const textc  = ['var(--warn)','var(--accent)','var(--accent2)'];
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:${golds[i]};border:1px solid ${borders[i]};border-radius:8px">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:${textc[i]};letter-spacing:2px">${labels[i]}</div>
+        <div style="font-family:'Noto Sans SC',sans-serif;font-size:13px;color:#fff">${t.name}</div>
+        <div style="font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:${textc[i]}">${(t.score||0).toLocaleString()}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+const var_accent_warn = '#ffaa00';
+
+// ── TASK DOTS ──
+function renderTaskDots() {
+  const wrap = document.getElementById('taskDotWrap');
+  wrap.innerHTML = '';
+  for (let i = 0; i < state.totalTasks; i++) {
+    const d = document.createElement('div');
+    d.id = `tdot-${i}`;
+    d.style.cssText = `
+      width:28px;height:28px;border-radius:5px;
+      border:1px solid var(--border);
+      background:rgba(12,32,64,0.6);
+      display:flex;align-items:center;justify-content:center;
+      font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);
+      transition:all 0.3s;
+    `;
+    d.textContent = i + 1;
+    wrap.appendChild(d);
+  }
+}
+
+function updateTaskDot(index, status) {
+  const d = document.getElementById(`tdot-${index}`);
+  if (!d) return;
+  if (status === 'done') {
+    d.style.background = 'rgba(0,255,163,0.15)';
+    d.style.borderColor = 'rgba(0,255,163,0.5)';
+    d.style.color = 'var(--accent2)';
+  } else if (status === 'failed') {
+    d.style.background = 'rgba(255,51,85,0.12)';
+    d.style.borderColor = 'rgba(255,51,85,0.4)';
+    d.style.color = 'var(--danger)';
+  } else if (status === 'current') {
+    d.style.background = 'rgba(0,180,255,0.2)';
+    d.style.borderColor = 'var(--accent)';
+    d.style.color = 'var(--accent)';
+    d.style.boxShadow = 'var(--glow)';
+  }
+}
+
+// ── CRISIS ──
+function triggerCrisis() {
+  const overlay = document.getElementById('crisisOverlay');
+  overlay.classList.add('show');
+  setTimeout(() => overlay.classList.remove('show'), 4000);
+}
+
+// ── SUCCESS ──
+function showSuccess() {
+  const overlay = document.getElementById('successOverlay');
+  overlay.classList.add('show');
+  setTimeout(() => overlay.classList.remove('show'), 3000);
+}
+
+// ── ANNOUNCEMENT ──
+function showAnnouncement(msg) {
+  const t = document.getElementById('announceTost');
+  t.textContent = '📢 ' + msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 6000);
+  // Also update ticker
+  document.getElementById('tickerText').textContent =
+    `📢 ${msg} — 新亚城能源危机指挥中心 — 各探险队请继续努力 — `;
+}
+
+// ── FINALE ──
+function showFinale(energyLevel) {
+  const overlay = document.getElementById('finaleOverlay');
+  overlay.classList.add('show');
+  document.getElementById('finalePct').innerHTML =
+    `${energyLevel}<span class="finale-pct-sym">%</span>`;
+
+  // Animate ring
+  const circ = 879.6;
+  const offset = circ * (1 - energyLevel / 100);
+  document.getElementById('finaleRing').style.strokeDashoffset = offset;
+
+  // Listen for shout count updates if in Firebase mode
+  if (!DEMO_MODE && db) {
+    db.ref(`games/${state.roomCode}/shouts`).on('value', snap => {
+      const count = snap.numChildren();
+      document.getElementById('finaleShoutCount').textContent =
+        `${count} / 200 探险家准备就绪`;
+      if (count >= 200) finaleComplete();
+    });
+  }
+}
+
+function finaleComplete() {
+  const pct = document.getElementById('finalePct');
+  pct.innerHTML = `100<span class="finale-pct-sym">%</span>`;
+
+  // Ring to 100%
+  document.getElementById('finaleRing').style.strokeDashoffset = 0;
+
+  setTimeout(() => {
+    document.getElementById('finaleOverlay').innerHTML = `
+      <div style="text-align:center;animation:successScale 0.8s cubic-bezier(0.68,-0.55,0.265,1.55)">
+        <div style="font-size:80px;margin-bottom:20px">🎊</div>
+        <div style="font-family:'Orbitron',monospace;font-size:48px;font-weight:900;color:var(--accent2);text-shadow:0 0 60px rgba(0,255,163,0.8);letter-spacing:6px;margin-bottom:16px">新亚城得救了！</div>
+        <div style="font-size:18px;color:var(--text);line-height:1.8;max-width:600px;margin:0 auto">真正拯救城市的，不是科技，不是公式<br>是你们——一支懂得<strong style="color:var(--accent)">信任、协作、共同决策</strong>的团队<br><br><span style="color:var(--accent2);font-family:'Orbitron',monospace;letter-spacing:3px">这才是人类最强大的能源</span></div>
+      </div>
+    `;
+  }, 2000);
+}
+
+// ── PARTICLES ──
+function initParticles() {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const particles = Array.from({ length: 80 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 1.5 + 0.3,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    alpha: Math.random() * 0.6 + 0.1,
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0,180,255,${p.alpha})`;
+      ctx.fill();
+    });
+
+    // Draw connections
+    particles.forEach((a, i) => {
+      particles.slice(i+1).forEach(b => {
+        const dist = Math.hypot(a.x-b.x, a.y-b.y);
+        if (dist < 100) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(0,180,255,${0.06 * (1 - dist/100)})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      });
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  draw();
+
+  window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  });
+}
+
+// ── DEMO CONTROLS ──
+function demoSetRoom() {
+  const room = prompt('输入房间码：', state.roomCode);
+  if (room) {
+    state.roomCode = room.toUpperCase();
+    document.getElementById('tbRoom').textContent = state.roomCode;
+    document.getElementById('joinRoomCode').textContent = state.roomCode;
+    if (!DEMO_MODE && db) connectFirebase(state.roomCode);
+  }
+}
+
+let demoTaskIndex = -1;
+
+function demoNextTask() {
+  demoTaskIndex = Math.min(demoTaskIndex + 1, ALL_TASKS.length - 1);
+  const task = ALL_TASKS[demoTaskIndex];
+  state.status = 'playing';
+  showTask(task, demoTaskIndex);
+
+  // Simulate partial submissions
+  Object.keys(state.teams).forEach(id => {
+    state.teams[id].submitted = false;
+    state.teams[id].partialSubmit = false;
+  });
+  updateTeams();
+
+  // Simulate gradual submissions
+  const ids = Object.keys(state.teams);
+  let i = 0;
+  const sim = setInterval(() => {
+    if (i >= ids.length) { clearInterval(sim); return; }
+    state.teams[ids[i]].submitted = true;
+    updateTeams();
+    i++;
+  }, 800);
+}
+
+function demoSuccess() {
+  const gained = Math.round(90 / state.totalTasks);
+  const newEnergy = Math.min(90, state.energyLevel + gained);
+  updateEnergy(newEnergy);
+  updateTaskDot(demoTaskIndex, 'done');
+  showSuccess();
+
+  // Boost scores
+  Object.keys(state.teams).forEach(id => {
+    state.teams[id].score = (state.teams[id].score || 0) + Math.floor(Math.random() * 200 + 100);
+    state.teams[id].submitted = false;
+  });
+  updateTeams();
+}
+
+function demoFail() {
+  updateTaskDot(demoTaskIndex, 'failed');
+  triggerCrisis();
+}
+
+function demoCrisis() {
+  triggerCrisis();
+}
+
+function demoFinale() {
+  updateEnergy(90);
+  showFinale(90);
+
+  // Simulate shouts
+  let count = 0;
+  const total = 200;
+  const sim = setInterval(() => {
+    count += Math.floor(Math.random() * 8) + 3;
+    if (count >= total) { count = total; clearInterval(sim); finaleComplete(); }
+    document.getElementById('finaleShoutCount').textContent =
+      `${count} / ${total} 探险家准备就绪`;
+    // Update finale ring
+    const pct = count / total * 100 + 90;
+    const circ = 879.6;
+    document.getElementById('finaleRing').style.strokeDashoffset = circ * (1 - Math.min(pct, 100) / 100);
+    document.getElementById('finalePct').innerHTML =
+      `${Math.round(90 + count / total * 10)}<span class="finale-pct-sym">%</span>`;
+  }, 300);
+}
+
+function toggleDemoBar() {
+  const bar = document.getElementById('demoBar');
+  bar.style.display = bar.style.display === 'none' ? 'flex' : 'none';
+  document.querySelector('.app').style.paddingBottom = bar.style.display === 'none' ? '16px' : '';
+}
+
+// Auto-connect via URL param: screen.html?room=DEMO01
+const urlRoom = new URLSearchParams(window.location.search).get('room');
+if (urlRoom && !DEMO_MODE && db) connectFirebase(urlRoom.toUpperCase());
+</script>
+</body>
+</html>

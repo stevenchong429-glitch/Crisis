@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>新亚城能源危机 — 探险家终端</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;700&display=swap');
+
+  :root {
+    --bg: #020b18;
+    --bg2: #040f20;
+    --panel: #061526;
+    --border: #0a3a5c;
+    --accent: #00d4ff;
+    --accent2: #00ff9d;
+    --danger: #ff3a3a;
+    --warning: #ffaa00;
+    --text: #c8e8ff;
+    --text-dim: #4a7a9b;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.4);
+    --glow-green: 0 0 20px rgba(0, 255, 157, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans SC', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scan line effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .screen {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: none;
+    flex-direction: column;
+    padding: 0 0 80px;
+  }
+  .screen.active { display: flex; }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(180deg, rgba(0,20,40,0.95) 0%, transparent 100%);
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    backdrop-filter: blur(10px);
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .energy-mini {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent2);
+  }
+
+  .energy-bar-mini {
+    width: 80px;
+    height: 6px;
+    background: rgba(0,255,157,0.1);
+    border: 1px solid rgba(0,255,157,0.3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .energy-fill-mini {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), #00ffcc);
+    transition: width 1s ease;
+    box-shadow: 0 0 6px var(--accent2);
+  }
+
+  .task-indicator {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+  }
+
+  /* ── TIMER BAR ── */
+  .timer-bar {
+    height: 3px;
+    background: rgba(0,212,255,0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .timer-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 1s linear;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* ── LOGIN SCREEN ── */
+  .login-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    gap: 32px;
+  }
+
+  .city-logo {
+    text-align: center;
+    animation: fadeInDown 0.8s ease;
+  }
+
+  .city-logo .city-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-shadow: var(--glow);
+    display: block;
+  }
+
+  .city-logo .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-top: 4px;
+    display: block;
+  }
+
+  .crisis-badge {
+    background: rgba(255,58,58,0.1);
+    border: 1px solid rgba(255,58,58,0.4);
+    border-radius: 4px;
+    padding: 8px 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--danger);
+    letter-spacing: 2px;
+    text-align: center;
+    animation: pulse-danger 2s infinite;
+  }
+
+  @keyframes pulse-danger {
+    0%, 100% { border-color: rgba(255,58,58,0.4); box-shadow: none; }
+    50% { border-color: rgba(255,58,58,0.8); box-shadow: 0 0 12px rgba(255,58,58,0.3); }
+  }
+
+  .form-panel {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: fadeInUp 0.8s ease 0.2s both;
+  }
+
+  .field-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .field-input {
+    width: 100%;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-align: center;
+    transition: all 0.2s;
+    outline: none;
+    -webkit-appearance: none;
+  }
+
+  .field-input::placeholder { color: var(--text-dim); font-size: 13px; letter-spacing: 1px; }
+  .field-input:focus { border-color: var(--accent); box-shadow: var(--glow); }
+
+  .field-input.name-input {
+    letter-spacing: 2px;
+    text-transform: none;
+    font-size: 16px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,255,157,0.1));
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    box-shadow: var(--glow);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.97);
+    background: linear-gradient(135deg, rgba(0,212,255,0.3), rgba(0,255,157,0.2));
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* ── TEAM SELECT SCREEN ── */
+  .screen-title {
+    padding: 24px 20px 8px;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .team-grid {
+    padding: 8px 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+  }
+
+  .team-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .team-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,212,255,0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .team-card:active { transform: scale(0.96); }
+  .team-card:active::before { opacity: 1; }
+
+  .team-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .team-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .team-count span {
+    color: var(--accent2);
+    font-size: 18px;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .team-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    box-shadow: 0 0 6px var(--accent2);
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ── WAITING SCREEN ── */
+  .waiting-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    gap: 28px;
+    text-align: center;
+  }
+
+  .pulse-ring {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: var(--glow);
+  }
+
+  .pulse-ring::before, .pulse-ring::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,212,255,0.3);
+    animation: ping 2s cubic-bezier(0,0,0.2,1) infinite;
+  }
+
+  .pulse-ring::after { animation-delay: 1s; }
+
+  @keyframes ping {
+    0% { transform: scale(0.8); opacity: 1; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .pulse-icon {
+    font-size: 36px;
+  }
+
+  .waiting-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .waiting-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .team-badge {
+    background: rgba(0,255,157,0.1);
+    border: 1px solid rgba(0,255,157,0.4);
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    color: var(--accent2);
+    box-shadow: var(--glow-green);
+  }
+
+  .team-badge small {
+    display: block;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-bottom: 4px;
+  }
+
+  .members-list {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .members-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+  }
+
+  .member-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(10,58,92,0.5);
+    font-size: 13px;
+  }
+
+  .member-item:last-child { border-bottom: none; }
+
+  .member-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 4px var(--accent2);
+    flex-shrink: 0;
+  }
+
+  /* ── TASK SCREEN ── */
+  .task-header {
+    padding: 20px 20px 0;
+  }
+
+  .task-number {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 4px;
+    margin-bottom: 4px;
+  }
+
+  .task-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 8px;
+    text-shadow: var(--glow);
+  }
+
+  .task-type-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .type-quiz { background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.3); color: var(--accent); }
+  .type-physical { background: rgba(0,255,157,0.1); border: 1px solid rgba(0,255,157,0.3); color: var(--accent2); }
+  .type-brainstorm { background: rgba(255,170,0,0.1); border: 1px solid rgba(255,170,0,0.3); color: var(--warning); }
+  .type-vote { background: rgba(255,58,58,0.1); border: 1px solid rgba(255,58,58,0.3); color: var(--danger); }
+
+  .task-timer-big {
+    margin: 20px 20px 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .timer-display {
+    font-family: 'Orbitron', monospace;
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 2px;
+  }
+
+  .timer-display.urgent { color: var(--danger); text-shadow: 0 0 20px rgba(255,58,58,0.6); }
+
+  .timer-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-align: right;
+  }
+
+  .task-content {
+    margin: 16px 20px 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .task-desc {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .clue-box {
+    background: rgba(0,255,157,0.05);
+    border: 1px solid rgba(0,255,157,0.3);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+
+  .clue-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+
+  .clue-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    color: var(--accent2);
+    line-height: 1.6;
+  }
+
+  /* Options */
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .option-btn {
+    width: 100%;
+    padding: 14px 16px;
+    background: rgba(0,212,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .option-btn:active { transform: scale(0.98); }
+
+  .option-btn.selected {
+    background: rgba(0,212,255,0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  .option-letter {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .option-btn.selected .option-letter {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+
+  /* Text input for brainstorm */
+  .brainstorm-input {
+    width: 100%;
+    background: rgba(255,170,0,0.05);
+    border: 1px solid rgba(255,170,0,0.3);
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 15px;
+    outline: none;
+    resize: none;
+    min-height: 80px;
+    line-height: 1.6;
+    transition: all 0.2s;
+  }
+
+  .brainstorm-input:focus { border-color: var(--warning); box-shadow: 0 0 12px rgba(255,170,0,0.3); }
+
+  /* Submit bar */
+  .submit-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 16px 20px;
+    background: linear-gradient(0deg, var(--bg) 0%, rgba(2,11,24,0.95) 100%);
+    border-top: 1px solid var(--border);
+    z-index: 20;
+    backdrop-filter: blur(10px);
+  }
+
+  .btn-submit {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,255,157,0.15));
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    box-shadow: var(--glow);
+  }
+
+  .btn-submit:active { transform: scale(0.97); }
+  .btn-submit:disabled { opacity: 0.3; cursor: not-allowed; box-shadow: none; }
+
+  .btn-submit.submitted {
+    background: linear-gradient(135deg, rgba(0,255,157,0.2), rgba(0,255,157,0.1));
+    border-color: var(--accent2);
+    color: var(--accent2);
+    box-shadow: var(--glow-green);
+  }
+
+  /* ── RESULT SCREEN ── */
+  .result-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    gap: 24px;
+    text-align: center;
+  }
+
+  .result-icon {
+    font-size: 64px;
+    animation: bounceIn 0.6s cubic-bezier(0.68,-0.55,0.265,1.55);
+  }
+
+  @keyframes bounceIn {
+    0% { transform: scale(0); }
+    70% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  .result-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 900;
+  }
+
+  .result-success { color: var(--accent2); text-shadow: var(--glow-green); }
+  .result-fail { color: var(--danger); text-shadow: 0 0 20px rgba(255,58,58,0.4); }
+
+  .result-desc {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    max-width: 280px;
+  }
+
+  .energy-gained {
+    background: rgba(0,255,157,0.1);
+    border: 1px solid rgba(0,255,157,0.4);
+    border-radius: 10px;
+    padding: 20px 32px;
+    font-family: 'Orbitron', monospace;
+  }
+
+  .energy-gained .num {
+    font-size: 40px;
+    font-weight: 900;
+    color: var(--accent2);
+    text-shadow: var(--glow-green);
+  }
+
+  .energy-gained .label {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-top: 4px;
+  }
+
+  /* ── ALERT OVERLAY ── */
+  .alert-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(255,0,0,0.15);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    animation: flashRed 0.5s ease infinite;
+  }
+
+  .alert-overlay.show { display: flex; }
+
+  @keyframes flashRed {
+    0%, 100% { background: rgba(255,0,0,0.05); }
+    50% { background: rgba(255,0,0,0.25); }
+  }
+
+  .alert-box {
+    background: var(--bg);
+    border: 2px solid var(--danger);
+    border-radius: 12px;
+    padding: 32px 28px;
+    text-align: center;
+    max-width: 300px;
+    box-shadow: 0 0 40px rgba(255,58,58,0.5);
+    animation: shakeAlert 0.3s ease;
+  }
+
+  @keyframes shakeAlert {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  .alert-icon { font-size: 48px; margin-bottom: 16px; }
+
+  .alert-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--danger);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .alert-desc {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+
+  /* ── FINALE SCREEN ── */
+  .finale-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    gap: 24px;
+    text-align: center;
+  }
+
+  .finale-energy {
+    font-family: 'Orbitron', monospace;
+    font-size: 80px;
+    font-weight: 900;
+    color: var(--accent2);
+    text-shadow: var(--glow-green);
+    animation: countUp 2s ease forwards;
+    line-height: 1;
+  }
+
+  .finale-pct {
+    font-size: 32px;
+    color: var(--accent);
+  }
+
+  @keyframes countUp {
+    from { opacity: 0; transform: scale(0.5); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .finale-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 2px;
+  }
+
+  .finale-desc {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.8;
+    max-width: 300px;
+  }
+
+  .shout-btn {
+    width: 100%;
+    padding: 20px;
+    background: linear-gradient(135deg, rgba(0,255,157,0.2), rgba(0,212,255,0.15));
+    border: 2px solid var(--accent2);
+    border-radius: 12px;
+    color: var(--accent2);
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: var(--glow-green);
+    animation: pulseBtn 1.5s infinite;
+  }
+
+  @keyframes pulseBtn {
+    0%, 100% { box-shadow: var(--glow-green); transform: scale(1); }
+    50% { box-shadow: 0 0 30px rgba(0,255,157,0.6); transform: scale(1.02); }
+  }
+
+  /* Animations */
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Announcement toast */
+  .toast {
+    position: fixed;
+    top: 80px;
+    left: 16px;
+    right: 16px;
+    background: rgba(255,170,0,0.15);
+    border: 1px solid rgba(255,170,0,0.5);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--warning);
+    z-index: 50;
+    transform: translateY(-20px);
+    opacity: 0;
+    transition: all 0.3s;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Scoreboard strip */
+  .score-strip {
+    margin: 12px 20px 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .score-strip .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+  }
+
+  .score-strip .value {
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+
+  .score-strip .rank {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: right;
+  }
+
+  .score-strip .rank span { color: var(--warning); font-size: 18px; font-weight: 700; display: block; }
+
+</style>
+</head>
+<body>
+
+<!-- ALERT OVERLAY -->
+<div class="alert-overlay" id="alertOverlay">
+  <div class="alert-box">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-title">能源危机警报</div>
+    <div class="alert-desc">任务失败！城市能源流失中…<br>各队加速！时间紧迫！</div>
+    <button class="btn-primary" style="width:auto;padding:10px 24px;" onclick="closeAlert()">收到，继续战斗</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 1: LOGIN                -->
+<!-- ═══════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="login-container">
+    <div class="city-logo">
+      <span class="city-name">新亚城</span>
+      <span class="subtitle">NOVA CITY — EXPLORER TERMINAL</span>
+    </div>
+
+    <div class="crisis-badge">
+      ⚡ 能源危机 — 倒计时已启动
+    </div>
+
+    <div class="form-panel">
+      <div>
+        <span class="field-label">⬡ 任务代号（房间码）</span>
+        <input class="field-input" id="roomInput" type="text" placeholder="输入 6 位代号" maxlength="6">
+      </div>
+      <div>
+        <span class="field-label">⬡ 探险家名称</span>
+        <input class="field-input name-input" id="nameInput" type="text" placeholder="你的名字">
+      </div>
+      <button class="btn-primary" id="loginBtn" onclick="handleLogin()">
+        ▶ 接入系统
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 2: TEAM SELECT          -->
+<!-- ═══════════════════════════════ -->
+<div class="screen" id="screen-teams">
+  <div class="header">
+    <div class="header-top">
+      <span class="logo">新亚城 // 分队系统</span>
+    </div>
+  </div>
+  <div class="screen-title">选择你的探险队</div>
+  <div class="team-grid" id="teamGrid">
+    <!-- Teams injected by JS -->
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 3: WAITING              -->
+<!-- ═══════════════════════════════ -->
+<div class="screen" id="screen-waiting">
+  <div class="header">
+    <div class="header-top">
+      <span class="logo">新亚城 // 待机中</span>
+      <span class="energy-mini">
+        <span id="waitEnergyPct">0%</span>
+        <div class="energy-bar-mini"><div class="energy-fill-mini" id="waitEnergyBar" style="width:0%"></div></div>
+      </span>
+    </div>
+  </div>
+  <div class="waiting-container">
+    <div class="pulse-ring"><div class="pulse-icon">🚀</div></div>
+    <div>
+      <div class="waiting-title">系统待机中</div>
+      <div class="waiting-sub" style="margin-top:8px">等待任务指令<br>请保持警觉</div>
+    </div>
+    <div class="team-badge">
+      <small>你的探险队</small>
+      <span id="myTeamName">探险队 A</span>
+    </div>
+    <div class="members-list" id="membersList">
+      <div class="members-title">队员在线</div>
+      <div id="membersContainer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 4: TASK                 -->
+<!-- ═══════════════════════════════ -->
+<div class="screen" id="screen-task">
+  <div class="header">
+    <div class="header-top">
+      <span class="logo" id="taskScreenTitle">新亚城 // 任务</span>
+      <span class="energy-mini">
+        <span id="taskEnergyPct">63%</span>
+        <div class="energy-bar-mini"><div class="energy-fill-mini" id="taskEnergyBar" style="width:63%"></div></div>
+      </span>
+    </div>
+    <div class="task-indicator" id="taskIndicator">任务 1 / 5</div>
+    <div class="timer-bar"><div class="timer-fill" id="timerBarFill" style="width:100%"></div></div>
+  </div>
+
+  <div class="task-header">
+    <div class="task-number" id="taskNumber">任务 01</div>
+    <div class="task-title" id="taskTitle">队伍校准</div>
+    <span class="task-type-badge type-physical" id="taskTypeBadge">体力任务</span>
+  </div>
+
+  <div class="task-timer-big">
+    <div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:3px;margin-bottom:4px">剩余时间</div>
+      <div class="timer-display" id="timerDisplay">07:00</div>
+    </div>
+    <div class="timer-label">
+      <span id="teamScoreLabel" style="color:var(--accent2);font-size:16px;font-weight:700;display:block">450</span>
+      队伍能源值
+    </div>
+  </div>
+
+  <div class="score-strip">
+    <div><div class="label">我的探险队</div><div class="value" id="myTeamDisplay">探险队 A</div></div>
+    <div style="text-align:right"><div class="label">当前排名</div><div class="rank"><span id="rankDisplay">#3</span>/ <span id="totalTeams">20</span>队</div></div>
+  </div>
+
+  <div class="task-content">
+    <div class="task-desc" id="taskDesc">
+      系统检测：各探险队需完成同步校准，才能接入城市能源网络。
+    </div>
+
+    <!-- Clue box (shown for info-asymmetry tasks) -->
+    <div class="clue-box" id="clueBox" style="display:none">
+      <div class="clue-label">⬡ 你的专属线索</div>
+      <div class="clue-text" id="clueText">能源矿脉不在地下，在高处</div>
+    </div>
+
+    <!-- Options (quiz & vote) -->
+    <div class="options-list" id="optionsList" style="display:none"></div>
+
+    <!-- Brainstorm input -->
+    <div id="brainstormArea" style="display:none">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--warning);letter-spacing:2px;margin-bottom:10px">⏱ 限时 30 秒，提交你的想法</div>
+      <textarea class="brainstorm-input" id="brainstormInput" placeholder="输入你的能源提案…"></textarea>
+    </div>
+
+    <!-- Physical task instruction -->
+    <div id="physicalArea" style="display:none">
+      <div style="background:rgba(0,255,157,0.05);border:1px solid rgba(0,255,157,0.2);border-radius:8px;padding:14px;margin-top:8px">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--accent2);letter-spacing:2px;margin-bottom:8px">⬡ 任务指令</div>
+        <div style="font-size:14px;line-height:1.8;color:var(--text)" id="physicalInstruction"></div>
+      </div>
+      <div style="margin-top:12px">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px">完成状态</div>
+        <div style="display:flex;gap:10px">
+          <button class="option-btn" id="physicalYes" onclick="selectPhysical(true)" style="flex:1;justify-content:center">✅ 已完成</button>
+          <button class="option-btn" id="physicalNo" onclick="selectPhysical(false)" style="flex:1;justify-content:center">❌ 未完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fixed submit bar -->
+  <div class="submit-bar">
+    <button class="btn-submit" id="submitBtn" onclick="handleSubmit()">
+      ▶ 提交答案
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 5: TASK RESULT          -->
+<!-- ═══════════════════════════════ -->
+<div class="screen" id="screen-result">
+  <div class="header">
+    <div class="header-top">
+      <span class="logo">新亚城 // 任务结果</span>
+      <span class="energy-mini">
+        <span id="resultEnergyPct">72%</span>
+        <div class="energy-bar-mini"><div class="energy-fill-mini" id="resultEnergyBar" style="width:72%"></div></div>
+      </span>
+    </div>
+  </div>
+  <div class="result-container">
+    <div class="result-icon" id="resultIcon">✅</div>
+    <div class="result-title result-success" id="resultTitle">任务成功</div>
+    <div class="result-desc" id="resultDesc">你们的队伍完成了任务，为新亚城贡献了宝贵能源。</div>
+    <div class="energy-gained" id="energyGained">
+      <div class="num">+9%</div>
+      <div class="label">城市能源获得</div>
+    </div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:2px">
+      等待下一个任务…
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ -->
+<!-- SCREEN 6: FINALE               -->
+<!-- ═══════════════════════════════ -->
+<div class="screen" id="screen-finale">
+  <div class="finale-container">
+    <div class="finale-energy" id="finaleNum">90<span class="finale-pct">%</span></div>
+    <div class="finale-title">⚡ 最终冲刺！</div>
+    <div class="finale-desc">
+      能源值达到90%！<br>
+      全体探险家，听到信号后<br>
+      <strong style="color:var(--accent)">一起大喊三声</strong><br>
+      将最后能量注入城市核心！
+    </div>
+    <button class="shout-btn" id="shoutBtn" onclick="handleShout()">
+      🔊 我已准备好！
+    </button>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:2px" id="shoutCount">
+      0 / 200 探险家准备就绪
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// FIREBASE CONFIG — 替换成你的实际配置
+// 在 Firebase Console → 项目设置 → 你的应用 → 复制配置
+// ═══════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyD1Zlx6n_U4YBQ-ARwS5iCyEA_WE9YEw88",
+  authDomain: "energy-crisis-533db.firebaseapp.com",
+  databaseURL: "https://energy-crisis-533db-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "energy-crisis-533db",
+  storageBucket: "energy-crisis-533db.firebasestorage.app",
+  messagingSenderId: "305687008311",
+  appId: "1:305687008311:web:5602a73e510410e6f5dbb2",
+  measurementId: "G-C1GJP3E0Y3"
+};
+
+// ═══════════════════════════════════════════
+// DEMO MODE
+// true  = 不连Firebase，直接体验界面（开发测试用）
+// false = 接入真实Firebase（正式使用）
+// ═══════════════════════════════════════════
+const DEMO_MODE = false;
+
+// ── Firebase init (only in live mode) ──
+let db = null;
+if (!DEMO_MODE) {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+}
+
+// ── Firebase listeners (stored so we can detach) ──
+let fbListeners = {};
+
+function fbOn(path, event, cb) {
+  if (!db) return;
+  const ref = db.ref(path);
+  ref.on(event, cb);
+  fbListeners[path] = { ref, event, cb };
+}
+
+function fbOff(path) {
+  if (fbListeners[path]) {
+    const { ref, event, cb } = fbListeners[path];
+    ref.off(event, cb);
+    delete fbListeners[path];
+  }
+}
+
+// ── App State ──
+let state = {
+  roomCode: '',
+  playerName: '',
+  playerId: '',       // Firebase push key
+  teamId: '',
+  teamName: '',
+  currentScreen: 'login',
+  selectedAnswer: null,
+  physicalDone: null,
+  timerInterval: null,
+  timerSeconds: 420,
+  energyLevel: 0,
+  taskIndex: 0,
+  score: 0,
+  rank: 1,
+  submitted: false,
+  totalTeams: 0,
+  totalTasks: 5,
+  lastCrisis: null,
+  lastAnnouncement: null,
+};
+
+// Demo task data
+const DEMO_TASKS = [
+  {
+    id: 1, type: 'physical', title: '队伍校准',
+    desc: '系统检测：各探险队需完成同步校准，才能接入城市能源网络。',
+    instruction: '全组不能说话，只用眼神和手势，按生日月份从1月到12月排成一排。排完后大声报出月份验证。',
+    duration: 420
+  },
+  {
+    id: 2, type: 'quiz', title: '能源频率解码',
+    desc: '侦测到加密能源频率，每位队员持有密码的一段。口头分享后，拼出完整频率码。',
+    clue: '你的线索片段：「_ 4 2 _」',
+    options: ['7428', '3425', '7425', '2483'],
+    answer: '7425',
+    duration: 300
+  },
+  {
+    id: 3, type: 'brainstorm', title: '能源头脑风暴',
+    desc: '城市AI紧急请求：除了太阳能，还有什么可以成为未来能源？限时30秒，提交你的提案！',
+    duration: 180
+  },
+  {
+    id: 4, type: 'vote', title: '启动方案投票',
+    desc: '城市有3个紧急启动方案，只能选一个。多数决定，选错会消耗额外能源。',
+    options: ['立刻启动备用电池（安全但慢）', '超载运行主引擎（快但有风险）', '关闭非必要系统省电（保守稳定）'],
+    duration: 300
+  },
+  {
+    id: 5, type: 'physical', title: '人体能源矩阵',
+    desc: '能源传输需要人体导电阵列！必须全员接触才能完成传输。',
+    instruction: '全组手拉手站成一条线，从第一个人开始握手传递信号到最后一人，10秒内完成，全程不能断开！',
+    duration: 300
+  }
+];
+
+const DEMO_TEAMS = ['探险队 A','探险队 B','探险队 C','探险队 D','探险队 E',
+                    '探险队 F','探险队 G','探险队 H','探险队 I','探险队 J'];
+
+// ── Screen navigation ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  state.currentScreen = id;
+}
+
+// ── Toast ──
+function showToast(msg, duration = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Alert ──
+function showAlert() {
+  document.getElementById('alertOverlay').classList.add('show');
+  // Vibrate if supported
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+}
+
+function closeAlert() {
+  document.getElementById('alertOverlay').classList.remove('show');
+}
+
+// ── LOGIN ──
+async function handleLogin() {
+  const room = document.getElementById('roomInput').value.trim().toUpperCase();
+  const name = document.getElementById('nameInput').value.trim();
+
+  if (room.length < 4) { showToast('⚠ 请输入正确的房间码'); return; }
+  if (name.length < 1) { showToast('⚠ 请输入你的探险家名称'); return; }
+
+  state.roomCode = room;
+  state.playerName = name;
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = '接入中…';
+
+  if (DEMO_MODE) {
+    // Demo: use hardcoded teams
+    const demoTeams = DEMO_TEAMS.map((n, i) => ({
+      id: String.fromCharCode(65+i), name: n, memberCount: Math.floor(Math.random()*5)+4
+    }));
+    renderTeams(demoTeams);
+    showScreen('teams');
+    btn.disabled = false;
+    btn.textContent = '▶ 接入系统';
+    return;
+  }
+
+  try {
+    // 1. Verify room exists
+    const roomSnap = await db.ref(`games/${room}`).once('value');
+    if (!roomSnap.exists()) {
+      showToast('⚠ 房间码不存在，请确认');
+      btn.disabled = false;
+      btn.textContent = '▶ 接入系统';
+      return;
+    }
+
+    // 2. Check game status — don't allow join if finished
+    const status = roomSnap.val().status;
+    if (status === 'finished') {
+      showToast('⚠ 游戏已结束');
+      btn.disabled = false;
+      btn.textContent = '▶ 接入系统';
+      return;
+    }
+
+    // 3. Load teams
+    const teamsSnap = await db.ref(`games/${room}/teams`).once('value');
+    const teamsData = teamsSnap.val() || {};
+    const teams = Object.entries(teamsData).map(([id, t]) => ({
+      id,
+      name: t.name,
+      memberCount: Object.keys(t.members || {}).length
+    }));
+
+    renderTeams(teams);
+    listenTeamCounts();
+    showScreen('teams');
+
+    btn.disabled = false;
+    btn.textContent = '▶ 接入系统';
+
+  } catch (err) {
+    console.error(err);
+    showToast('⚠ 连接失败，请检查网络');
+    btn.disabled = false;
+    btn.textContent = '▶ 接入系统';
+  }
+}
+
+// ── TEAM SELECT ──
+function renderTeams(teams) {
+  const grid = document.getElementById('teamGrid');
+  grid.innerHTML = '';
+  state.totalTeams = teams.length;
+
+  teams.forEach(team => {
+    const count = team.memberCount || 0;
+    const card = document.createElement('div');
+    card.className = 'team-card';
+    card.innerHTML = `
+      <div class="team-status-dot"></div>
+      <div class="team-name">${team.name}</div>
+      <div class="team-count">
+        <span id="count-${team.id}">${count}</span>
+        名探险家
+      </div>
+    `;
+    card.onclick = () => joinTeam(team.id, team.name);
+    grid.appendChild(card);
+  });
+}
+
+// Listen to team member counts in real-time
+function listenTeamCounts() {
+  if (DEMO_MODE) return;
+  db.ref(`games/${state.roomCode}/teams`).on('value', snap => {
+    const data = snap.val() || {};
+    Object.entries(data).forEach(([id, team]) => {
+      const el = document.getElementById(`count-${id}`);
+      if (el) el.textContent = Object.keys(team.members || {}).length;
+    });
+  });
+}
+
+async function joinTeam(teamId, teamName) {
+  state.teamId = teamId;
+  state.teamName = teamName;
+  document.getElementById('myTeamName').textContent = teamName;
+  document.getElementById('myTeamDisplay').textContent = teamName;
+
+  if (DEMO_MODE) {
+    // Demo members
+    const container = document.getElementById('membersContainer');
+    const demoMembers = [state.playerName, '李明', '王芳', '张伟', '陈静'];
+    container.innerHTML = demoMembers.map(m => `
+      <div class="member-item">
+        <div class="member-dot"></div>
+        <span>${m}${m === state.playerName ? ' （你）' : ''}</span>
+      </div>
+    `).join('');
+    showScreen('waiting');
+    setTimeout(() => startTask(0), 3000);
+    return;
+  }
+
+  try {
+    // Register player in Firebase
+    const playerRef = db.ref(`games/${state.roomCode}/teams/${teamId}/members`).push();
+    state.playerId = playerRef.key;
+
+    await playerRef.set({
+      name: state.playerName,
+      joinedAt: firebase.database.ServerValue.TIMESTAMP,
+      online: true,
+      answer: null,
+      submitted: false,
+    });
+
+    // Remove player on disconnect
+    playerRef.onDisconnect().update({ online: false });
+
+    // Listen to team members
+    fbOn(`games/${state.roomCode}/teams/${teamId}/members`, 'value', snap => {
+      const members = snap.val() || {};
+      const container = document.getElementById('membersContainer');
+      container.innerHTML = Object.entries(members)
+        .filter(([, m]) => m.online !== false)
+        .map(([id, m]) => `
+          <div class="member-item">
+            <div class="member-dot"></div>
+            <span>${m.name}${id === state.playerId ? ' （你）' : ''}</span>
+          </div>
+        `).join('');
+    });
+
+    // Listen to game state changes (task progression, energy, etc.)
+    listenGameState();
+
+    showScreen('waiting');
+
+  } catch (err) {
+    console.error(err);
+    showToast('⚠ 加入队伍失败，请重试');
+  }
+}
+
+// ── LISTEN TO GAME STATE ──
+function listenGameState() {
+  if (DEMO_MODE) return;
+
+  fbOn(`games/${state.roomCode}`, 'value', snap => {
+    if (!snap.exists()) return;
+    const game = snap.val();
+
+    // Sync totalTasks from server
+    if (game.totalTasks) state.totalTasks = game.totalTasks;
+
+    // Energy level
+    if (game.energyLevel !== undefined) updateEnergy(game.energyLevel);
+
+    // Scores & rank
+    if (game.teams) {
+      const myTeam = game.teams[state.teamId];
+      if (myTeam) {
+        state.score = myTeam.score || 0;
+        document.getElementById('teamScoreLabel').textContent = state.score;
+      }
+      // Calculate rank
+      const scores = Object.values(game.teams).map(t => t.score || 0).sort((a,b) => b-a);
+      const rank = scores.indexOf(state.score) + 1;
+      state.rank = rank;
+      document.getElementById('rankDisplay').textContent = '#' + rank;
+      document.getElementById('totalTeams').textContent = Object.keys(game.teams).length;
+    }
+
+    // Game status transitions
+    switch (game.status) {
+      case 'playing':
+        if (game.currentTask !== undefined && game.currentTask !== state.taskIndex) {
+          loadFirebaseTask(game.currentTask, game.tasks);
+        }
+        break;
+
+      case 'task_result':
+        if (game.lastResult) showFirebaseTaskResult(game.lastResult);
+        break;
+
+      case 'finale':
+        startFinale();
+        // Listen to actual shout count from the shouts node
+        if (!DEMO_MODE && db) {
+          db.ref(`games/${state.roomCode}/shouts`).on('value', snap => {
+            const count = snap.numChildren();
+            const total = game.totalPlayers || 200;
+            document.getElementById('shoutCount').textContent =
+              `${count} / ${total} 探险家准备就绪`;
+          });
+        } else if (game.shoutCount !== undefined) {
+          document.getElementById('shoutCount').textContent =
+            `${game.shoutCount} / ${game.totalPlayers || 200} 探险家准备就绪`;
+        }
+        break;
+
+      case 'finished':
+        // Game over
+        break;
+    }
+
+    // Alert/crisis event
+    if (game.crisisAlert && game.crisisAlert !== state.lastCrisis) {
+      state.lastCrisis = game.crisisAlert;
+      showAlert();
+    }
+
+    // Announcements from admin
+    if (game.announcement && game.announcement.text !== state.lastAnnouncement) {
+      state.lastAnnouncement = game.announcement.text;
+      showToast('📢 ' + game.announcement.text, 5000);
+    }
+  });
+}
+
+function loadFirebaseTask(taskIndex, tasksData) {
+  if (!tasksData || !tasksData[taskIndex]) return;
+  const task = tasksData[taskIndex];
+  state.taskIndex = taskIndex;
+  renderTask(task);
+}
+
+function showFirebaseTaskResult(result) {
+  clearInterval(state.timerInterval);
+  const success = result.success;
+
+  document.getElementById('resultIcon').textContent = success ? '✅' : '💥';
+  document.getElementById('resultTitle').textContent = success ? '任务成功！' : '任务失败';
+  document.getElementById('resultTitle').className = 'result-title ' + (success ? 'result-success' : 'result-fail');
+  document.getElementById('resultDesc').textContent = success
+    ? '出色！你们的协作为新亚城注入了宝贵能源。'
+    : '这次没能完成任务，但城市还需要你们！下一关继续战斗！';
+  document.getElementById('energyGained').innerHTML = `
+    <div class="num">${success ? '+' + (result.gained || 9) + '%' : '+0%'}</div>
+    <div class="label">城市能源获得</div>
+  `;
+
+  const newEnergy = result.energyLevel || state.energyLevel;
+  document.getElementById('resultEnergyPct').textContent = newEnergy + '%';
+  document.getElementById('resultEnergyBar').style.width = newEnergy + '%';
+
+  if (!success) showAlert();
+  showScreen('result');
+}
+
+// ── TASK RENDERING (works for both demo and Firebase) ──
+function startTask(index) {
+  // Demo mode: use hardcoded tasks
+  const task = DEMO_TASKS[index];
+  if (!task) { startFinale(); return; }
+  state.taskIndex = index;
+  renderTask(task);
+}
+
+function renderTask(task) {
+  state.submitted = false;
+  state.selectedAnswer = null;
+  state.physicalDone = null;
+
+  // Header
+  document.getElementById('taskNumber').textContent = `任务 ${String(task.id || state.taskIndex+1).padStart(2,'0')}`;
+  document.getElementById('taskTitle').textContent = task.title;
+  document.getElementById('taskIndicator').textContent =
+    `任务 ${task.id || state.taskIndex+1} / ${DEMO_MODE ? DEMO_TASKS.length : state.totalTasks || 5}`;
+
+  // Type badge
+  const badge = document.getElementById('taskTypeBadge');
+  const typeMap = {
+    quiz:       ['解谜任务',   'type-quiz'],
+    physical:   ['体力任务',   'type-physical'],
+    brainstorm: ['头脑风暴',   'type-brainstorm'],
+    vote:       ['投票决策',   'type-vote'],
+  };
+  const [label, cls] = typeMap[task.type] || ['任务', 'type-quiz'];
+  badge.textContent = label;
+  badge.className = 'task-type-badge ' + cls;
+
+  document.getElementById('taskDesc').textContent = task.desc;
+
+  // Energy
+  const energy = task.energySnapshot !== undefined
+    ? task.energySnapshot
+    : Math.round((state.taskIndex / (DEMO_TASKS.length || 5)) * 90);
+  updateEnergy(energy);
+
+  document.getElementById('teamScoreLabel').textContent = state.score;
+
+  // Hide all content areas
+  document.getElementById('clueBox').style.display = 'none';
+  document.getElementById('optionsList').style.display = 'none';
+  document.getElementById('brainstormArea').style.display = 'none';
+  document.getElementById('physicalArea').style.display = 'none';
+
+  if (task.type === 'quiz') {
+    // Personalised clue: either from task.clues[playerId] or task.clue
+    const myClue = (!DEMO_MODE && task.clues && state.playerId)
+      ? task.clues[state.playerId]
+      : task.clue;
+    if (myClue) {
+      document.getElementById('clueBox').style.display = 'block';
+      document.getElementById('clueText').textContent = myClue;
+    }
+    renderOptions(task.options);
+
+  } else if (task.type === 'vote') {
+    renderOptions(task.options);
+
+  } else if (task.type === 'brainstorm') {
+    document.getElementById('brainstormArea').style.display = 'block';
+    document.getElementById('brainstormInput').value = '';
+
+  } else if (task.type === 'physical') {
+    document.getElementById('physicalArea').style.display = 'block';
+    document.getElementById('physicalInstruction').textContent = task.instruction;
+    document.getElementById('physicalYes').classList.remove('selected');
+    document.getElementById('physicalNo').classList.remove('selected');
+  }
+
+  // Reset submit
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = false;
+  btn.classList.remove('submitted');
+  btn.textContent = '▶ 提交答案';
+
+  startTimer(task.duration || 300);
+  showScreen('task');
+}
+
+function renderOptions(opts) {
+  const list = document.getElementById('optionsList');
+  list.style.display = 'flex';
+  const letters = ['A','B','C','D'];
+  list.innerHTML = opts.map((opt, i) => `
+    <button class="option-btn" onclick="selectOption(this, ${JSON.stringify(opt)})">
+      <span class="option-letter">${letters[i]}</span>
+      <span>${opt}</span>
+    </button>
+  `).join('');
+}
+
+function selectOption(el, value) {
+  if (state.submitted) return;
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  state.selectedAnswer = value;
+}
+
+function selectPhysical(done) {
+  state.physicalDone = done;
+  document.getElementById('physicalYes').classList.toggle('selected', done);
+  document.getElementById('physicalNo').classList.toggle('selected', !done);
+}
+
+async function handleSubmit() {
+  if (state.submitted) return;
+  const task = DEMO_MODE ? DEMO_TASKS[state.taskIndex] : null;
+  const taskType = document.getElementById('taskTypeBadge').dataset.type ||
+                   (task ? task.type : 'quiz');
+
+  // Collect answer
+  let answer = null;
+  if (state.selectedAnswer !== null) {
+    answer = state.selectedAnswer;
+  } else if (document.getElementById('brainstormArea').style.display !== 'none') {
+    answer = document.getElementById('brainstormInput').value.trim();
+    if (!answer) { showToast('⚠ 请输入你的提案'); return; }
+  } else if (state.physicalDone !== null) {
+    answer = state.physicalDone ? 'done' : 'failed';
+  } else {
+    showToast('⚠ 请先完成选择'); return;
+  }
+
+  state.submitted = true;
+  const btn = document.getElementById('submitBtn');
+  btn.classList.add('submitted');
+  btn.textContent = '✅ 已提交';
+  btn.disabled = true;
+
+  if (DEMO_MODE) {
+    showToast('答案已提交！等待队友…');
+    setTimeout(() => showDemoTaskResult(task), 2000);
+    return;
+  }
+
+  // Write answer to Firebase
+  try {
+    await db.ref(
+      `games/${state.roomCode}/teams/${state.teamId}/members/${state.playerId}`
+    ).update({
+      answer,
+      submitted: true,
+      submittedAt: firebase.database.ServerValue.TIMESTAMP,
+    });
+    showToast('答案已提交！等待队友…');
+  } catch (err) {
+    console.error(err);
+    state.submitted = false;
+    btn.classList.remove('submitted');
+    btn.textContent = '▶ 提交答案';
+    btn.disabled = false;
+    showToast('⚠ 提交失败，请重试');
+  }
+}
+
+// Demo-only result display
+function showDemoTaskResult(task) {
+  clearInterval(state.timerInterval);
+  const success = Math.random() > 0.25;
+  const gained = success ? 9 : 0;
+  state.score += success ? 180 : 0;
+
+  const newEnergy = Math.min(90, Math.round(((state.taskIndex+1) / DEMO_TASKS.length) * 90));
+  updateEnergy(newEnergy);
+
+  document.getElementById('resultIcon').textContent = success ? '✅' : '💥';
+  document.getElementById('resultTitle').textContent = success ? '任务成功！' : '任务失败';
+  document.getElementById('resultTitle').className = 'result-title ' + (success ? 'result-success' : 'result-fail');
+  document.getElementById('resultDesc').textContent = success
+    ? '出色！你们的协作为新亚城注入了宝贵能源。'
+    : '这次没能完成任务，但城市还需要你们！下一关继续战斗！';
+  document.getElementById('energyGained').innerHTML = `
+    <div class="num">${success ? '+'+gained+'%' : '+0%'}</div>
+    <div class="label">城市能源获得</div>
+  `;
+  document.getElementById('resultEnergyPct').textContent = newEnergy + '%';
+  document.getElementById('resultEnergyBar').style.width = newEnergy + '%';
+
+  if (!success) showAlert();
+  showScreen('result');
+
+  setTimeout(() => {
+    const next = state.taskIndex + 1;
+    if (next >= DEMO_TASKS.length) startFinale();
+    else startTask(next);
+  }, 4000);
+}
+
+// ── TIMER ──
+function startTimer(seconds) {
+  clearInterval(state.timerInterval);
+  state.timerSeconds = seconds;
+  updateTimerDisplay();
+
+  state.timerInterval = setInterval(() => {
+    state.timerSeconds--;
+    updateTimerDisplay();
+    updateTimerBar(seconds);
+
+    if (state.timerSeconds <= 0) {
+      clearInterval(state.timerInterval);
+      if (!state.submitted) {
+        // Auto-submit on timeout
+        showToast('⏱ 时间到！自动提交');
+        state.submitted = true;
+        const task = DEMO_TASKS[state.taskIndex];
+        setTimeout(() => showDemoTaskResult(task), 500);
+      }
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.timerSeconds / 60);
+  const s = state.timerSeconds % 60;
+  const display = document.getElementById('timerDisplay');
+  display.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  display.classList.toggle('urgent', state.timerSeconds <= 30);
+}
+
+function updateTimerBar(total) {
+  const pct = Math.max(0, (state.timerSeconds / total) * 100);
+  document.getElementById('timerBarFill').style.width = pct + '%';
+}
+
+// ── ENERGY ──
+function updateEnergy(level) {
+  state.energyLevel = level;
+  ['task', 'wait', 'result'].forEach(prefix => {
+    const pctEl = document.getElementById(prefix + 'EnergyPct');
+    const barEl = document.getElementById(prefix + 'EnergyBar');
+    if (pctEl) pctEl.textContent = level + '%';
+    if (barEl) barEl.style.width = level + '%';
+  });
+}
+
+// ── FINALE ──
+function startFinale() {
+  clearInterval(state.timerInterval);
+  showScreen('finale');
+}
+
+async function handleShout() {
+  const btn = document.getElementById('shoutBtn');
+  btn.textContent = '⚡ 能量传输中…';
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+  showToast('你的能量已传输！等待全体探险家！');
+
+  if (!DEMO_MODE && db) {
+    try {
+      await db.ref(`games/${state.roomCode}/shouts/${state.playerId}`).set({
+        name: state.playerName,
+        team: state.teamId,
+        at: firebase.database.ServerValue.TIMESTAMP,
+      });
+    } catch (err) { console.error(err); }
+  } else {
+    document.getElementById('shoutCount').textContent =
+      Math.floor(Math.random()*20 + 180) + ' / 200 探险家准备就绪';
+  }
+}
+
+// ── Enter key support ──
+document.getElementById('roomInput').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('nameInput').focus(); });
+document.getElementById('nameInput').addEventListener('keydown', e => { if(e.key==='Enter') handleLogin(); });
+</script>
+</body>
+</html>
